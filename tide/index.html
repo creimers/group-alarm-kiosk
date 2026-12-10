@@ -9,8 +9,16 @@
   body {
     background: #1e1e1e; color: #f2f2f2;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    display: flex; flex-direction: column; padding: 3vmin 4vmin; box-sizing: border-box; gap: 2vmin;
+    display: flex; padding: 3vmin 4vmin; box-sizing: border-box; gap: 4vmin;
   }
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2vmin; }
+  .gauge { display: flex; flex-direction: column; align-items: center; gap: 1.5vmin; font-size: 3.5vmin; color: #9a9a9a; }
+  /* faint lines mark the top/bottom 15 % that count as Hochwasser / Niedrigwasser */
+  .bar {
+    flex: 1; width: 14vmin; border-radius: 2vmin; position: relative; overflow: hidden;
+    background: linear-gradient(to top, #2c2c2c 15%, #444 15%, #444 calc(15% + 2px), #2c2c2c calc(15% + 2px), #2c2c2c 85%, #444 85%, #444 calc(85% + 2px), #2c2c2c calc(85% + 2px));
+  }
+  #fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #4a9be8; transition: height 1s; }
   .label { font-size: 4vmin; letter-spacing: .08em; text-transform: uppercase; color: #9a9a9a; }
   #state { font-size: 14vmin; font-weight: 700; line-height: 1; }
   .next { display: flex; gap: 6vmin; font-size: 6vmin; font-variant-numeric: tabular-nums; }
@@ -21,6 +29,7 @@
 </style>
 </head>
 <body>
+  <main>
   <div class="label" id="station">Pegel</div>
   <div id="state">–</div>
   <div class="next">
@@ -32,6 +41,8 @@
     <polyline id="line" fill="none" stroke="#4a9be8" stroke-width="3" vector-effect="non-scaling-stroke" />
   </svg>
   <div id="footer"></div>
+  </main>
+  <div class="gauge" aria-hidden="true"><span>HW</span><div class="bar"><div id="fill"></div></div><span>NW</span></div>
 
 <script type="module">
 import { findExtremes, nextExtreme, tideState } from "./extremes.js";
@@ -66,6 +77,9 @@ function render(points) {
   const now = points.at(-1);
   $("station").textContent = `Este · Pegel ${STATION} · ${Math.round(now.v)} cm`;
   $("state").textContent = { HW: "Hochwasser", NW: "Niedrigwasser", rising: "↗ Auflaufend", falling: "↘ Ablaufend" }[tideState(points)];
+  // Same range as tideState, so the bar crosses the 15 % / 85 % marks exactly when the state changes.
+  const all = points.map((p) => p.v), lo = Math.min(...all), hi = Math.max(...all);
+  $("fill").style.height = `${((now.v - lo) / (hi - lo || 1)) * 100}%`;
 
   const ex = findExtremes(points);
   const hw = nextExtreme(ex, "HW", now.t), nw = nextExtreme(ex, "NW", now.t);
@@ -74,8 +88,8 @@ function render(points) {
 
   const shown = points.filter((p) => p.t >= now.t - CHART_MS);
   const vs = shown.map((p) => p.v);
-  const lo = Math.min(...vs) - 10, hi = Math.max(...vs) + 10;
-  const xy = shown.map((p) => `${((p.t - (now.t - CHART_MS)) / CHART_MS * 1000).toFixed(1)},${((hi - p.v) / (hi - lo) * 300).toFixed(1)}`);
+  const yLo = Math.min(...vs) - 10, yHi = Math.max(...vs) + 10;
+  const xy = shown.map((p) => `${((p.t - (now.t - CHART_MS)) / CHART_MS * 1000).toFixed(1)},${((yHi - p.v) / (yHi - yLo) * 300).toFixed(1)}`);
   $("line").setAttribute("points", xy.join(" "));
   $("area").setAttribute("d", `M${xy[0].split(",")[0]},300 L${xy.join(" L")} L1000,300 Z`);
 }
