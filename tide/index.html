@@ -11,20 +11,20 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     display: flex; padding: 3vmin 4vmin; box-sizing: border-box; gap: 4vmin;
   }
-  main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2vmin; }
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3vmin; container-type: inline-size; }
   .gauge { display: flex; flex-direction: column; align-items: center; gap: 1.5vmin; font-size: 3.5vmin; color: #9a9a9a; }
   /* faint lines mark the top/bottom 15 % that count as Hochwasser / Niedrigwasser */
   .bar {
-    flex: 1; width: 14vmin; border-radius: 2vmin; position: relative; overflow: hidden;
+    flex: 1; width: min(42vmin, 30vw); position: relative; overflow: hidden;
     background: linear-gradient(to top, #2c2c2c 15%, #444 15%, #444 calc(15% + 2px), #2c2c2c calc(15% + 2px), #2c2c2c 85%, #444 85%, #444 calc(85% + 2px), #2c2c2c calc(85% + 2px));
   }
   #fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #4a9be8; transition: height 1s; }
   .label { font-size: 4vmin; letter-spacing: .08em; text-transform: uppercase; color: #9a9a9a; }
-  #state { font-size: 14vmin; font-weight: 700; line-height: 1; }
-  .next { display: flex; gap: 6vmin; font-size: 6vmin; font-variant-numeric: tabular-nums; }
+  #state { font-size: min(22vmin, 12cqw); font-weight: 800; line-height: 1; white-space: nowrap; }
+  .next { display: flex; flex-wrap: wrap; gap: 2vmin 6vmin; font-size: 6vmin; font-variant-numeric: tabular-nums; }
+  .next b { white-space: nowrap; }
   .next span { color: #9a9a9a; font-size: 4vmin; display: block; }
-  svg { flex: 0 1 28vh; min-height: 0; width: 100%; margin-top: auto; }
-  #footer { font-size: 3vmin; color: #6f6f6f; }
+  #footer { margin-top: auto; font-size: 3vmin; color: #6f6f6f; }
   #footer.stale { color: #f0a020; }
 </style>
 </head>
@@ -33,13 +33,9 @@
   <div class="label" id="station">Pegel</div>
   <div id="state">–</div>
   <div class="next">
-    <div><span>Nächstes Hochwasser</span><b id="hw">–</b></div>
-    <div><span>Nächstes Niedrigwasser</span><b id="nw">–</b></div>
+    <div><span>Nächstes HW</span><b id="hw">–</b></div>
+    <div><span>Nächstes NW</span><b id="nw">–</b></div>
   </div>
-  <svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-label="Wasserstand der letzten 24 Stunden">
-    <path id="area" fill="#2f6fb0" fill-opacity=".25" />
-    <polyline id="line" fill="none" stroke="#4a9be8" stroke-width="3" vector-effect="non-scaling-stroke" />
-  </svg>
   <div id="footer"></div>
   </main>
   <div class="gauge" aria-hidden="true"><span>HW</span><div class="bar"><div id="fill"></div></div><span>NW</span></div>
@@ -49,7 +45,6 @@ import { findExtremes, nextExtreme, tideState } from "./extremes.js";
 
 const STATION = new URLSearchParams(location.search).get("station") ?? "BUXTEHUDE";
 const POLL_MS = 5 * 60e3;
-const CHART_MS = 24 * 3600e3;
 const $ = (id) => document.getElementById(id);
 const time = (t) => new Date(t).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
 
@@ -57,7 +52,7 @@ let lastOk = null;
 
 async function update() {
   try {
-    // 30 h: 24 h of chart plus margin so findExtremes can confirm the older extremes.
+    // 30 h: two full tides for the range, plus margin so findExtremes can confirm the older extremes.
     const url = `https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/${encodeURIComponent(STATION)}/W/measurements.json?start=P1DT6H`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -85,13 +80,6 @@ function render(points) {
   const hw = nextExtreme(ex, "HW", now.t), nw = nextExtreme(ex, "NW", now.t);
   $("hw").textContent = hw ? `ca. ${time(hw)}` : "–";
   $("nw").textContent = nw ? `ca. ${time(nw)}` : "–";
-
-  const shown = points.filter((p) => p.t >= now.t - CHART_MS);
-  const vs = shown.map((p) => p.v);
-  const yLo = Math.min(...vs) - 10, yHi = Math.max(...vs) + 10;
-  const xy = shown.map((p) => `${((p.t - (now.t - CHART_MS)) / CHART_MS * 1000).toFixed(1)},${((yHi - p.v) / (yHi - yLo) * 300).toFixed(1)}`);
-  $("line").setAttribute("points", xy.join(" "));
-  $("area").setAttribute("d", `M${xy[0].split(",")[0]},300 L${xy.join(" L")} L1000,300 Z`);
 }
 
 update();
