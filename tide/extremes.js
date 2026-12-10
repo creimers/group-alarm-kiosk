@@ -44,3 +44,15 @@ export function nextExtreme(extremes, type, now) {
   while (t <= now) t += TIDE_PERIOD_MS;
   return t;
 }
+
+// "HW" / "NW" when the level is in the top / bottom `band` of the series' range. In between, the
+// direction follows the band the water last left (NW → rising, HW → falling), so wiggles cannot flip it.
+export function tideState(points, band = 0.15) {
+  const vs = points.map((p) => p.v);
+  const lo = Math.min(...vs), hi = Math.max(...vs);
+  const zone = (v) => ((v - lo) / (hi - lo || 1) >= 1 - band ? "HW" : (v - lo) / (hi - lo || 1) <= band ? "NW" : null);
+  const current = zone(vs.at(-1));
+  if (current) return current;
+  const lastBand = zone(vs.findLast((v) => zone(v)) ?? NaN);
+  return lastBand === "HW" ? "falling" : "rising";
+}

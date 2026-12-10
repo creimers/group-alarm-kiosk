@@ -12,19 +12,17 @@
     display: flex; flex-direction: column; padding: 3vmin 4vmin; box-sizing: border-box; gap: 2vmin;
   }
   .label { font-size: 4vmin; letter-spacing: .08em; text-transform: uppercase; color: #9a9a9a; }
-  .now { display: flex; align-items: baseline; gap: 3vmin; }
-  #level { font-size: 18vmin; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-  #trend { font-size: 6vmin; color: #9a9a9a; }
+  #state { font-size: 14vmin; font-weight: 700; line-height: 1; }
   .next { display: flex; gap: 6vmin; font-size: 6vmin; font-variant-numeric: tabular-nums; }
   .next span { color: #9a9a9a; font-size: 4vmin; display: block; }
-  svg { flex: 1; min-height: 0; width: 100%; }
+  svg { flex: 0 1 28vh; min-height: 0; width: 100%; margin-top: auto; }
   #footer { font-size: 3vmin; color: #6f6f6f; }
   #footer.stale { color: #f0a020; }
 </style>
 </head>
 <body>
   <div class="label" id="station">Pegel</div>
-  <div class="now"><div id="level">–</div><div id="trend"></div></div>
+  <div id="state">–</div>
   <div class="next">
     <div><span>Nächstes Hochwasser</span><b id="hw">–</b></div>
     <div><span>Nächstes Niedrigwasser</span><b id="nw">–</b></div>
@@ -36,7 +34,7 @@
   <div id="footer"></div>
 
 <script type="module">
-import { findExtremes, nextExtreme } from "./extremes.js";
+import { findExtremes, nextExtreme, tideState } from "./extremes.js";
 
 const STATION = new URLSearchParams(location.search).get("station") ?? "BUXTEHUDE";
 const POLL_MS = 5 * 60e3;
@@ -44,7 +42,6 @@ const CHART_MS = 24 * 3600e3;
 const $ = (id) => document.getElementById(id);
 const time = (t) => new Date(t).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
 
-$("station").textContent = `Este · Pegel ${STATION}`;
 let lastOk = null;
 
 async function update() {
@@ -67,10 +64,8 @@ async function update() {
 
 function render(points) {
   const now = points.at(-1);
-  const before = points.findLast((p) => p.t <= now.t - 15 * 60e3) ?? points[0];
-  const delta = now.v - before.v;
-  $("level").textContent = `${Math.round(now.v)} cm`;
-  $("trend").textContent = delta >= 2 ? "↑ steigend" : delta <= -2 ? "↓ fallend" : "→ gleichbleibend";
+  $("station").textContent = `Este · Pegel ${STATION} · ${Math.round(now.v)} cm`;
+  $("state").textContent = { HW: "Hochwasser", NW: "Niedrigwasser", rising: "↗ Auflaufend", falling: "↘ Ablaufend" }[tideState(points)];
 
   const ex = findExtremes(points);
   const hw = nextExtreme(ex, "HW", now.t), nw = nextExtreme(ex, "NW", now.t);

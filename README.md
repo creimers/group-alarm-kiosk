@@ -83,7 +83,7 @@ The controller expects the opto output to go **low** on motion. If the screen wa
 
 ## Tide widget (`tide/`)
 
-A static page showing the Este water level (live gauge data from PEGELONLINE, fetched in the browser every 5 min) and an estimated time for the next high and low water. Embed it in the GroupAlarm monitor as an iframe. It can be hosted anywhere static, e.g. GitHub Pages.
+A static page showing the Este tide state (Hochwasser / Niedrigwasser / auflaufend / ablaufend, from live PEGELONLINE gauge data fetched in the browser every 5 min), the estimated next high and low water, and the level curve. Hochwasser / Niedrigwasser = the top / bottom 15 % of the last 30 h range. Embed it in the GroupAlarm monitor as an iframe. It can be hosted anywhere static, e.g. GitHub Pages.
 
 - Gauge: `?station=BUXTEHUDE` (default). Others on the Este: `ESTE INNERES SPERRWERK BP`, `ESTE INNERES SPERRWERK AP`.
 - The next high/low water is the last measured one plus one mean tidal period (12 h 25 min). It doesn't account for wind or storm surge, hence the "ca.".

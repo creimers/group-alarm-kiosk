@@ -1,6 +1,6 @@
 // Run: node tide/extremes.test.mjs
 import assert from "node:assert/strict";
-import { findExtremes, nextExtreme, TIDE_PERIOD_MS } from "./extremes.js";
+import { findExtremes, nextExtreme, tideState, TIDE_PERIOD_MS } from "./extremes.js";
 
 const MIN = 60e3, H = 3600e3;
 const start = Date.UTC(2026, 0, 1);
@@ -34,5 +34,12 @@ for (let m = 0; m <= 16 * 60; m++) {
 const twinEx = findExtremes(twin, 3 * H).filter((e) => e.type === "HW");
 assert.equal(twinEx.length, 1);
 assert.equal(twinEx[0].v, 705);
+
+// State at cut-offs in the second tide, so each series covers a full range (HW ~start+15.5 h, NW ~start+21.7 h).
+const upTo = (t) => points.filter((p) => p.t <= t);
+assert.equal(tideState(upTo(start + 13.4 * H)), "rising");
+assert.equal(tideState(upTo(start + 15.5 * H)), "HW");
+assert.equal(tideState(upTo(start + 18.6 * H)), "falling");
+assert.equal(tideState(upTo(start + 21.7 * H)), "NW");
 
 console.log("ok");
