@@ -80,3 +80,11 @@ The controller expects the opto output to go **low** on motion. If the screen wa
 ## How it works
 
 `docker-compose.yml` runs three services: `display` (Wayland compositor) and `browser` (Chromium, kiosk mode), both pinned balena blocks, plus `controller/controller.py`, which reads the motion sensor, listens to the GroupAlarm monitor's event stream for active alarms, switches the screen over HDMI-CEC, reloads the page nightly, and pings healthchecks.io. Design and decisions: [docs/plan.md](docs/plan.md). Terms: [GLOSSARY.md](GLOSSARY.md).
+
+## Tide widget (`tide/`)
+
+A static page showing the Este water level (live gauge data from PEGELONLINE, fetched in the browser every 5 min) and an estimated time for the next high and low water. Embed it in the GroupAlarm monitor as an iframe. It can be hosted anywhere static, e.g. GitHub Pages.
+
+- Gauge: `?station=BUXTEHUDE` (default). Others on the Este: `ESTE INNERES SPERRWERK BP`, `ESTE INNERES SPERRWERK AP`.
+- The next high/low water is the last measured one plus one mean tidal period (12 h 25 min). It doesn't account for wind or storm surge, hence the "ca.".
+- Test locally: `cd tide && python3 -m http.server`, then open http://localhost:8000. Self-check: `node tide/extremes.test.mjs`.

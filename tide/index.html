@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tide Este</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #1e1e1e; color: #f2f2f2;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; padding: 3vmin 4vmin; box-sizing: border-box; gap: 2vmin;
+  }
+  .label { font-size: 4vmin; letter-spacing: .08em; text-transform: uppercase; color: #9a9a9a; }
+  .now { display: flex; align-items: baseline; gap: 3vmin; }
+  #level { font-size: 18vmin; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  #trend { font-size: 6vmin; color: #9a9a9a; }
+  .next { display: flex; gap: 6vmin; font-size: 6vmin; font-variant-numeric: tabular-nums; }
+  .next span { color: #9a9a9a; font-size: 4vmin; display: block; }
+  svg { flex: 1; min-height: 0; width: 100%; }
+  #footer { font-size: 3vmin; color: #6f6f6f; }
+  #footer.stale { color: #f0a020; }
+</style>
+</head>
+<body>
+  <div class="label" id="station">Pegel</div>
+  <div class="now"><div id="level">–</div><div id="trend"></div></div>
+  <div class="next">
+    <div><span>Nächstes Hochwasser</span><b id="hw">–</b></div>
+    <div><span>Nächstes Niedrigwasser</span><b id="nw">–</b></div>
+  </div>
+  <svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-label="Wasserstand der letzten 24 Stunden">
+    <path id="area" fill="#2f6fb0" fill-opacity=".25" />
+    <polyline id="line" fill="none" stroke="#4a9be8" stroke-width="3" vector-effect="non-scaling-stroke" />
+  </svg>
+  <div id="footer"></div>
+
+<script type="module">
+import { findExtremes, nextExtreme } from "./extremes.js";
+
+const STATION = new URLSearchParams(location.search).get("station") ?? "BUXTEHUDE";
+const POLL_MS = 5 * 60e3;
+const CHART_MS = 24 * 3600e3;
+const $ = (id) => document.getElementById(id);
+const time = (t) => new Date(t).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+
+$("station").textContent = `Este · Pegel ${STATION}`;
+let lastOk = null;
+
+async function update() {
+  try {
+    // 30 h: 24 h of chart plus margin so findExtremes can confirm the older extremes.
+    const url = `https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/${encodeURIComponent(STATION)}/W/measurements.json?start=P1DT6H`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const points = (await res.json()).map((m) => ({ t: Date.parse(m.timestamp), v: m.value }));
+    if (!points.length) throw new Error("no data");
+    render(points);
+    lastOk = points.at(-1).t;
+  } catch (err) {
+    console.error("tide update failed", err);
+  }
+  const stale = !lastOk || Date.now() - lastOk > 3 * POLL_MS;
+  $("footer").className = stale ? "stale" : "";
+  $("footer").textContent = lastOk ? `Stand ${time(lastOk)}${stale ? " – keine aktuellen Daten" : ""} · Quelle: PEGELONLINE (WSV)` : "Keine Daten";
+}
+
+function render(points) {
+  const now = points.at(-1);
+  const before = points.findLast((p) => p.t <= now.t - 15 * 60e3) ?? points[0];
+  const delta = now.v - before.v;
+  $("level").textContent = `${Math.round(now.v)} cm`;
+  $("trend").textContent = delta >= 2 ? "↑ steigend" : delta <= -2 ? "↓ fallend" : "→ gleichbleibend";
+
+  const ex = findExtremes(points);
+  const hw = nextExtreme(ex, "HW", now.t), nw = nextExtreme(ex, "NW", now.t);
+  $("hw").textContent = hw ? `ca. ${time(hw)}` : "–";
+  $("nw").textContent = nw ? `ca. ${time(nw)}` : "–";
+
+  const shown = points.filter((p) => p.t >= now.t - CHART_MS);
+  const vs = shown.map((p) => p.v);
+  const lo = Math.min(...vs) - 10, hi = Math.max(...vs) + 10;
+  const xy = shown.map((p) => `${((p.t - (now.t - CHART_MS)) / CHART_MS * 1000).toFixed(1)},${((hi - p.v) / (hi - lo) * 300).toFixed(1)}`);
+  $("line").setAttribute("points", xy.join(" "));
+  $("area").setAttribute("d", `M${xy[0].split(",")[0]},300 L${xy.join(" L")} L1000,300 Z`);
+}
+
+update();
+setInterval(update, POLL_MS);
+</script>
+</body>
+</html>

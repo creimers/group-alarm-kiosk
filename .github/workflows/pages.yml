@@ -1,0 +1,32 @@
+# Publishes tide/ (and only tide/) to GitHub Pages.
+name: Tide widget → Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["tide/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tide/extremes.test.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: tide
+      - id: deployment
+        uses: actions/deploy-pages@v4
