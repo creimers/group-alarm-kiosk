@@ -1,0 +1,40 @@
+version: '2.4'
+
+volumes:
+  display-socket:
+
+services:
+  display:
+    image: bh.cr/balenasolutions/display-aarch64/0.3.2
+    privileged: true
+    restart: always
+    volumes:
+      - display-socket:/run
+    labels:
+      io.balena.features.dbus: '1'
+
+  browser:
+    build: ./browser
+    privileged: true
+    restart: always
+    depends_on:
+      - display
+    environment:
+      XDG_RUNTIME_DIR: /run/user/0
+      WAYLAND_DISPLAY: wayland-0
+      KIOSK: '1'
+    devices:
+      - /dev/dri:/dev/dri
+    volumes:
+      - display-socket:/run
+    # No `ports:` on purpose: the API (:5011) has no auth, so it stays reachable
+    # only from other containers (http://browser:5011), not from the station Wi-Fi.
+
+  controller:
+    build: ./controller
+    privileged: true # /dev/gpiochip* (PIR) and /dev/cec* (display)
+    restart: always
+    depends_on:
+      - browser
+    environment:
+      TZ: Europe/Berlin

@@ -1,0 +1,2 @@
+# The browser image is built per board (raspberrypi4-64, raspberrypi5); balena fills in the machine name.
+FROM bh.cr/balenasolutions/browser-%%BALENA_MACHINE_NAME%%/3.0.4
